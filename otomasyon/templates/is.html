@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block baslik %}{{ is_id }} · BioMatics Otomasyon<p class="ipucu" style="text-align:center">Veri kaynağı: <a href="https://www.uniprot.org">UniProt</a> (CC BY 4.0)</p>
+{% endblock %}
+{% block icerik %}
+<style>
+  .adimlar { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+  .adimlar li { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .nokta { width: 20px; height: 20px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; background: #d0d5dd; }
+  .nokta.bitti { background: var(--ana); }
+  .nokta.hata { background: var(--hata); }
+  .nokta.atlandi { background: #98a2b3; }
+  .nokta.calisiyor { background: #fff; border: 3px solid var(--ana); border-top-color: transparent; animation: don 0.9s linear infinite; }
+  @keyframes don { to { transform: rotate(360deg); } }
+  .adimlar .not { color: var(--soluk); font-size: 13px; }
+  .sayilar { display: flex; gap: 28px; flex-wrap: wrap; }
+  .sayi b { display: block; font-size: 24px; }
+  .sayi span { color: var(--soluk); font-size: 13px; }
+  .ust { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .ust > div:first-child { flex: 1; min-width: 0; }
+  .ust > a, .ust > .secenek { flex: none; }
+  .hiza-kutu { overflow-x: auto; border: 1px solid var(--cizgi); border-radius: 8px; }
+  .hiza { font-family: var(--mono); font-size: 12.5px; line-height: 1.45; border-collapse: collapse; }
+  .hiza td { padding: 0; border: 0; white-space: nowrap; }
+  .hiza td.ad { position: sticky; left: 0; background: #fff; padding: 0 10px; border-right: 1px solid var(--cizgi); font-weight: 600; z-index: 1; }
+  .hiza tr.sorgu td.ad { color: var(--ana); }
+  .hiza tr.cetvel td { color: #98a2b3; font-size: 11px; }
+  .hiza span { display: inline-block; width: 1ch; text-align: center; }
+  .renk .h { background: #d6e4ff; } .renk .p { background: #ffd6d6; } .renk .n { background: #f3d6ff; }
+  .renk .o { background: #d6f5e3; } .renk .c { background: #ffe0ef; } .renk .g { background: #ffe6c7; }
+  .renk .r { background: #fff6bf; } .renk .a { background: #d3f3f5; }
+  .ayni .es { background: #b7e4d5; } .ayni .fark { color: #98a2b3; }
+  .secenek { display: flex; gap: 6px; }
+  .secenek button.secili { background: var(--ana); color: #fff; }
+  .lejant { font-size: 12.5px; color: var(--soluk); margin-top: 8px; }
+  .lejant i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin: 0 3px 0 10px; }
+  .dosyalar { display: flex; flex-wrap: wrap; gap: 8px; }
+  .gizli { display: none; }
+</style>
+
+<div class="kart">
+  <div class="ust">
+    <div><h1 id="baslik">{{ is_id }}</h1><p class="aciklama" id="alt-baslik">Yükleniyor...</p></div>
+    <a class="dugme ikincil" href="/">Yeni hizalama</a>
+  </div>
+  <div id="hata" class="hata-kutu gizli"></div>
+  <div id="dogrulama" class="uyari-kutu gizli"></div>
+  <ul class="adimlar" id="adimlar"></ul>
+</div>
+
+<div class="kart gizli" id="ozet-kart">
+  <div class="sayilar" id="sayilar"></div>
+</div>
+
+<div class="kart gizli" id="hiza-kart">
+  <div class="ust" style="margin-bottom:12px">
+    <h2 style="margin:0">Hizalama</h2>
+    <div class="secenek">
+      <button class="ikincil kucuk dugme secili" data-mod="renk">Amino asit türleri</button>
+      <button class="ikincil kucuk dugme" data-mod="ayni">Sorguyla aynı harfler</button>
+      <button class="ikincil kucuk dugme" data-mod="duz">Renksiz</button>
+    </div>
+  </div>
+  <div class="hiza-kutu"><table class="hiza renk" id="hiza"></table></div>
+  <div class="lejant" id="lejant"></div>
+</div>
+
+<div class="kart gizli" id="isabet-kart">
+  <h2>UniProt'tan gelen adaylar</h2>
+  <p class="aciklama">Sorguya en çok benzeyenler en üstte. "Durum" sütunu her dizinin neden seçildiğini ya da elendiğini gösterir.</p>
+  <div style="max-height:420px;overflow:auto"><table id="isabetler"></table></div>
+</div>
+
+<div class="kart gizli" id="dosya-kart">
+  <h2>Dosyalar</h2>
+  <div class="dosyalar" id="dosyalar"></div>
+</div>
+
+<script>
+const IS_ID = {{ is_id|tojson }};
+const ADIM_SIRA = ["oku","ara","tablo","suz","cek","yaz","biomatics","rapor"];
+const DOSYA_ACIKLAMA = {
+  "hizalama_sorgu_basta.fasta": "Hizalama (sorgu en üstte)",
+  "final_msa.fasta": "BioMatics hizalaması (ham)",
+  "final_msa.a3m": "A3M",
+  "input.fasta": "BioMatics'e giden diziler",
+  "rapor.txt": "Rapor",
+  "rapor.json": "Rapor (JSON)",
+  "sorgu.fasta": "Sorgu dizisi",
+  "biomatics_konsol.txt": "BioMatics konsol çıktısı",
+  "msa_debug.log": "BioMatics ayrıntılı kayıt",
+};
+const GRUP = {};
+for (const [g, harfler] of Object.entries({h:"AILMFVW", p:"KR", n:"DE", o:"STNQ", c:"C", g:"G", r:"P", a:"HY"}))
+  for (const h of harfler) GRUP[h] = g;
+const LEJANT = {renk: [["#d6e4ff","su sevmeyen (AILMFVW)"],["#ffd6d6","artı yüklü (KR)"],["#f3d6ff","eksi yüklü (DE)"],["#d6f5e3","polar (STNQ)"],["#ffe0ef","C"],["#ffe6c7","G"],["#fff6bf","P"],["#d3f3f5","H, Y"]],
+                ayni: [["#b7e4d5","sorgudaki harfle aynı"]], duz: []};
+let mod = "renk", hizalamaCizildi = false, sonDurum = null;
+
+const kacis = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const sure = sn => sn < 60 ? `${sn.toFixed(0)} sn` : `${Math.floor(sn/60)} dk ${Math.round(sn%60)} sn`;
+
+function adimlariCiz(d) {
+  const adimlar = d.adimlar || [];
+  const el = document.getElementById("adimlar");
+  if (!adimlar.length) { el.innerHTML = `<li><span class="nokta calisiyor"></span>Sırada bekliyor</li>`; return; }
+  el.innerHTML = adimlar.map((a, i) => {
+    const isaret = a.durum === "bitti" ? "✓" : a.durum === "hata" ? "!" : a.durum === "atlandi" ? "–" : a.durum === "calisiyor" ? "" : i + 1;
+    let not = a.not || "";
+    if (a.durum === "calisiyor" && a.kod === "biomatics" && d.baslangic) not = "geçen süre " + sure(Date.now()/1000 - d.baslangic);
+    return `<li><span class="nokta ${a.durum}">${isaret}</span><span>${kacis(a.ad)}</span><span class="not">${kacis(not)}</span></li>`;
+  }).join("");
+}
+
+function ozetCiz(d, r) {
+  if (!r || (d.durum === "hata" && !(r.sayilar || {}).aday)) return;
+  document.getElementById("ozet-kart").classList.remove("gizli");
+  const s = r.sayilar || {}, t = r.sureler || {};
+  const toplam = d.bitis && d.baslangic ? d.bitis - d.baslangic : null;
+  const kutular = [
+    [r.sorgu.uzunluk ?? "", "sorgu uzunluğu (harf)"],
+    [s.aday, "UniProt'tan gelen aday"],
+    [s.secilen, "seçilen akraba"],
+    [toplam != null ? sure(toplam) : "...", "toplam süre"],
+  ];
+  document.getElementById("sayilar").innerHTML = kutular.map(([b, a]) => `<div class="sayi"><b>${kacis(b ?? "")}</b><span>${a}</span></div>`).join("");
+  document.getElementById("alt-baslik").textContent =
+    [r.sorgu.ad, r.sorgu.organizma, r.grup, r.uniprot_surumu ? "UniProt " + r.uniprot_surumu : null,
+     r.ayarlar.sadece_incelenmis ? "sadece Swiss-Prot" : "Swiss-Prot + TrEMBL",
+     `en az %${r.ayarlar.min_benzerlik} benzerlik`, `en fazla ${r.ayarlar.max_dizi} akraba`].filter(Boolean).join(" · ");
+}
+
+function adaylariCiz(r) {
+  if (!r || !r.adaylar || !r.adaylar.length) return;
+  document.getElementById("isabet-kart").classList.remove("gizli");
+  const satir = a => {
+    const sinif = a.durum === "seçildi" ? "iyi" : a.durum === "sınır doldu" ? "" : "sari";
+    return `<tr><td class="mono"><a href="https://www.uniprot.org/uniprotkb/${encodeURIComponent(a.kimlik)}" target="_blank" rel="noopener">${kacis(a.kimlik)}</a></td>
+      <td class="mono">${kacis(a.ad)}</td><td>${kacis(a.organizma || "")}</td>
+      <td>%${a.benzerlik.toFixed(1)}</td><td>${a.uzunluk}</td><td>${a.incelenmis ? "Swiss-Prot" : "TrEMBL"}</td>
+      <td><span class="rozet ${sinif}">${kacis(a.durum || "")}</span></td></tr>`;
+  };
+  document.getElementById("isabetler").innerHTML =
+    `<tr><th>Kimlik</th><th>Ad</th><th>Organizma</th><th>Benzerlik</th><th>Uzunluk</th><th>Kayıt</th><th>Durum</th></tr>` + r.adaylar.map(satir).join("");
+}
+
+function hizalamaCiz(h) {
+  const tablo = document.getElementById("hiza");
+  const L = h[0].dizi.length, sorgu = h[0].dizi;
+  const cetvelSatir = `<tr class="cetvel"><td class="ad"></td><td>${Array.from({length: L}, (_, i) => `<span>${(i+1) % 10 === 0 ? "|" : ""}</span>`).join("")}</td></tr>`;
+  tablo.innerHTML = cetvelSatir + h.map((s, si) => {
+    const harfler = Array.from(s.dizi, (c, i) => {
+      const g = GRUP[c] || "";
+      const es = c !== "-" && c === sorgu[i] ? "es" : "fark";
+      return `<span class="${g} ${es}">${c}</span>`;
+    }).join("");
+    return `<tr class="${si === 0 ? "sorgu" : ""}"><td class="ad" title="${si === 0 ? "sorgu" : ""}">${kacis(s.ad)}</td><td>${harfler}</td></tr>`;
+  }).join("");
+  document.getElementById("hiza-kart").classList.remove("gizli");
+  lejantCiz();
+}
+
+function lejantCiz() {
+  document.getElementById("lejant").innerHTML = LEJANT[mod].map(([r, a]) => `<i style="background:${r}"></i>${a}`).join("");
+}
+
+document.querySelectorAll(".secenek button").forEach(b => b.addEventListener("click", () => {
+  mod = b.dataset.mod;
+  document.querySelectorAll(".secenek button").forEach(x => x.classList.toggle("secili", x === b));
+  document.getElementById("hiza").className = "hiza " + mod;
+  lejantCiz();
+}));
+
+function dosyalariCiz(liste) {
+  if (!liste || !liste.length) return;
+  document.getElementById("dosya-kart").classList.remove("gizli");
+  document.getElementById("dosyalar").innerHTML = liste.map(f =>
+    `<a class="dugme ikincil kucuk" href="/dosya/${IS_ID}/${f}?indir=1" title="${f}">${kacis(DOSYA_ACIKLAMA[f] || f)}</a>`).join("");
+}
+
+async function yenile() {
+  let veri;
+  try { veri = await (await fetch(`/api/is/${IS_ID}`)).json(); }
+  catch (e) { setTimeout(yenile, 3000); return; }
+  const d = veri.durum, r = veri.rapor;
+  document.getElementById("baslik").textContent = d.sorgu || (r && r.sorgu.ad) || IS_ID;
+  if (d.durum === "sirada") document.getElementById("alt-baslik").textContent = "Sırada bekliyor. Önceki iş bitince başlayacak.";
+  else if (d.durum === "calisiyor" && !r) document.getElementById("alt-baslik").textContent = "Çalışıyor...";
+  adimlariCiz(d);
+  ozetCiz(d, r);
+  adaylariCiz(r);
+  dosyalariCiz(veri.dosyalar);
+  if (d.durum === "hata") {
+    const h = document.getElementById("hata"); h.textContent = "Hata: " + d.hata; h.classList.remove("gizli");
+    const alt = document.getElementById("alt-baslik");
+    if (alt.textContent === "Yükleniyor...") alt.textContent = "Çalıştırma hata ile durdu.";
+  }
+  if (r && r.dogrulama && r.dogrulama.length) {
+    const u = document.getElementById("dogrulama");
+    u.textContent = "Dikkat: BioMatics çıktısında girdiyle uyuşmayan satırlar var: " + r.dogrulama.join(", ");
+    u.classList.remove("gizli");
+  }
+  if (veri.hizalama && !hizalamaCizildi) { hizalamaCiz(veri.hizalama); hizalamaCizildi = true; }
+  if (d.durum === "calisiyor" || d.durum === "sirada") setTimeout(yenile, 1500);
+}
+yenile();
+</script>
+<p class="ipucu" style="text-align:center">Veri kaynağı: <a href="https://www.uniprot.org">UniProt</a> (CC BY 4.0)</p>
+{% endblock %}

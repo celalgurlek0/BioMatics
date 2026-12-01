@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block baslik %}BioMatics Otomasyon{% endblock %}</title>
+<style>
+  :root {
+    --zemin: #f6f7f9; --kart: #ffffff; --metin: #1d2430; --soluk: #667085; --cizgi: #e4e7ec;
+    --ana: #2f6f5e; --ana-acik: #e6f2ee; --hata: #b42318; --hata-acik: #fef3f2;
+    --uyari: #b54708; --uyari-acik: #fffaeb;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--zemin); color: var(--metin); }
+  header { background: var(--kart); border-bottom: 1px solid var(--cizgi); }
+  header .ic { max-width: 1100px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; gap: 12px; }
+  header a { color: inherit; text-decoration: none; font-weight: 650; font-size: 17px; }
+  header .alt { color: var(--soluk); font-size: 13px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 60px; }
+  .kart { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 10px; padding: 20px; margin-bottom: 18px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  p.aciklama { color: var(--soluk); margin: 0 0 16px; }
+  label { font-weight: 600; font-size: 14px; display: block; margin-bottom: 4px; }
+  .ipucu { color: var(--soluk); font-size: 12.5px; font-weight: 400; margin-top: 3px; }
+  textarea, input[type=text], input[type=number], select {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--cizgi); border-radius: 7px; font: inherit; background: #fff;
+  }
+  textarea { font-family: var(--mono); font-size: 13px; min-height: 140px; resize: vertical; }
+  textarea:focus, input:focus, select:focus { outline: 2px solid var(--ana-acik); border-color: var(--ana); }
+  .izgara { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+  button, .dugme {
+    display: inline-block; padding: 9px 16px; border-radius: 7px; border: 1px solid var(--ana); background: var(--ana);
+    color: #fff; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
+  }
+  .dugme.ikincil, button.ikincil { background: #fff; color: var(--ana); }
+  .dugme.kucuk { padding: 4px 10px; font-size: 13px; font-weight: 500; }
+  details summary { cursor: pointer; color: var(--ana); font-weight: 600; margin: 8px 0; }
+  .hata-kutu { background: var(--hata-acik); color: var(--hata); border: 1px solid #fecdca; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; }
+  .uyari-kutu { background: var(--uyari-acik); color: var(--uyari); border: 1px solid #fedf89; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--cizgi); }
+  th { color: var(--soluk); font-weight: 600; font-size: 12.5px; }
+  td.mono { font-family: var(--mono); }
+  .rozet { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; background: #f2f4f7; color: var(--soluk); }
+  .rozet.iyi { background: var(--ana-acik); color: var(--ana); }
+  .rozet.kotu { background: var(--hata-acik); color: var(--hata); }
+  .rozet.sari { background: var(--uyari-acik); color: var(--uyari); }
+  a { color: var(--ana); }
+</style>
+</head>
+<body>
+<header><div class="ic"><a href="/">BioMatics Otomasyon</a><span class="alt">UniProt kimliği ver, akrabalarını bulsun, hizalasın</span></div></header>
+<main>{% block icerik %}{% endblock %}</main>
+</body>
+</html>

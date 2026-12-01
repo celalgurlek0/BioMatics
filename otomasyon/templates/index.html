@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block icerik %}
+<div class="kart">
+  <h1>Yeni hizalama</h1>
+  <p class="aciklama">Bir proteinin UniProt kimliğini gir. Sistem akrabalarını UniProt'tan çeker, sorguya en çok benzeyenleri seçer ve BioMatics ile hepsini alt alta hizalar. Hiçbir veritabanı indirilmez.</p>
+
+  {% if hata %}<div class="hata-kutu">{{ hata }}</div>{% endif %}
+
+  <form method="post" action="/baslat">
+    <div class="izgara">
+      <div>
+        <label for="kimlik">UniProt kimliği</label>
+        <input type="text" id="kimlik" name="kimlik" placeholder="P68871" value="{{ form.get('kimlik', '') }}" autofocus>
+        <div class="ipucu">uniprot.org'da proteini aratınca "Entry" sütununda yazar.
+          <a href="#" id="ornek">Örnek: insan hemoglobin beta (P68871)</a></div>
+      </div>
+      <div>
+        <label for="arama">Akrabalar nereden gelsin</label>
+        <select id="arama" name="arama">
+          {% set secili = form.get('arama', ayar.arama) %}
+          <option value="uniref50" {% if secili == 'uniref50' %}selected{% endif %}>UniRef50: en az %50 benzeyenler</option>
+          <option value="uniref90" {% if secili == 'uniref90' %}selected{% endif %}>UniRef90: en az %90 benzeyenler</option>
+          <option value="uniref100" {% if secili == 'uniref100' %}selected{% endif %}>UniRef100: birebir aynı diziler</option>
+          <option value="sorgu" {% if secili == 'sorgu' %}selected{% endif %}>Kendi UniProt sorgum</option>
+        </select>
+        <div class="ipucu">UniRef, UniProt'un proteinleri benzerliğe göre önceden gruplandırdığı kümeler.</div>
+      </div>
+      <div>
+        <label for="max_dizi">En fazla kaç akraba</label>
+        <input type="number" id="max_dizi" name="max_dizi" value="{{ form.get('max_dizi', ayar.max_dizi) }}" min="1" max="500">
+        <div class="ipucu">BioMatics yavaş olduğu için 20–30 iyi bir başlangıç. 20 dizi, 150 harf yaklaşık 40 saniye.</div>
+      </div>
+    </div>
+
+    <div id="sorgu-alani" style="margin-top:16px;{% if form.get('arama', ayar.arama) != 'sorgu' %}display:none{% endif %}">
+      <label for="ozel_sorgu">UniProt sorgusu</label>
+      <input type="text" id="ozel_sorgu" name="ozel_sorgu" placeholder="family:globin AND organism_id:9606" value="{{ form.get('ozel_sorgu', '') }}">
+      <div class="ipucu">uniprot.org arama kutusuna ne yazıyorsan aynısı. Örnekler: <code>gene:HBB</code>, <code>family:globin</code>, <code>organism_id:9606</code> (insan), <code>length:[100 TO 200]</code>. Sorgu proteini yine de en benzerleri seçmek için kullanılır.</div>
+    </div>
+
+    <div style="margin-top:14px">
+      <label style="font-weight:500"><input type="checkbox" name="incelenmis" {% if not form or form.get('incelenmis') == 'on' %}checked{% endif %}> Sadece incelenmiş kayıtlar (Swiss-Prot)</label>
+      <div class="ipucu">Uzmanların tek tek kontrol ettiği kayıtlar. Kapatırsan otomatik eklenmiş (TrEMBL) kayıtlar da gelir: çok daha fazla ama daha az güvenilir.</div>
+    </div>
+
+    <details>
+      <summary>Gelişmiş ayarlar</summary>
+      <div class="izgara">
+        <div>
+          <label for="min_benzerlik">En az benzerlik (%)</label>
+          <input type="text" id="min_benzerlik" name="min_benzerlik" value="{{ form.get('min_benzerlik', ayar.min_benzerlik) }}">
+          <div class="ipucu">Sorguyla aynı harfin denk geldiği pozisyonların oranı. Altındakiler atılır.</div>
+        </div>
+        <div>
+          <label for="max_aday">UniProt'tan en fazla kaç aday</label>
+          <input type="number" id="max_aday" name="max_aday" value="{{ form.get('max_aday', ayar.max_aday) }}" min="1" max="2000">
+          <div class="ipucu">Hepsi sorguyla karşılaştırılıp en benzerleri seçilir.</div>
+        </div>
+        <div>
+          <label for="min_oran">En kısa (sorgunun katı)</label>
+          <input type="text" id="min_oran" name="min_oran" value="{{ form.get('min_oran', ayar.min_uzunluk_orani) }}">
+          <div class="ipucu">0.5 = sorgunun yarısından kısa olanlar atılır.</div>
+        </div>
+        <div>
+          <label for="max_oran">En uzun (sorgunun katı)</label>
+          <input type="text" id="max_oran" name="max_oran" value="{{ form.get('max_oran', ayar.max_uzunluk_orani) }}">
+          <div class="ipucu">2 = sorgunun iki katından uzun olanlar atılır.</div>
+        </div>
+        <div>
+          <label><input type="checkbox" name="biomatics" {% if not form or form.get('biomatics') == 'on' %}checked{% endif %}> BioMatics'i çalıştır</label>
+          <div class="ipucu">Kapalıysa sadece akrabalar toplanır ve input.fasta hazırlanır.</div>
+        </div>
+      </div>
+    </details>
+
+    <div style="margin-top:18px"><button type="submit">Başlat</button></div>
+  </form>
+</div>
+
+<div class="kart">
+  <h2>Son çalıştırmalar</h2>
+  {% if isler %}
+  <table>
+    <tr><th>Tarih</th><th>Sorgu</th><th>Seçilen akraba</th><th>Durum</th><th></th></tr>
+    {% for i in isler %}
+    <tr>
+      <td>{{ i.tarih }}</td><td class="mono">{{ i.sorgu }}</td>
+      <td>{{ i.secilen if i.secilen is not none else '' }}</td>
+      <td>
+        {% if i.durum == 'bitti' %}<span class="rozet iyi">bitti</span>
+        {% elif i.durum == 'hata' %}<span class="rozet kotu">hata</span>
+        {% elif i.durum in ('calisiyor', 'sirada') %}<span class="rozet sari">{{ 'çalışıyor' if i.durum == 'calisiyor' else 'sırada' }}</span>
+        {% else %}<span class="rozet">{{ i.durum }}</span>{% endif %}
+      </td>
+      <td><a href="/is/{{ i.id }}">Aç</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="aciklama" style="margin:0">Henüz çalıştırma yok.</p>{% endif %}
+</div>
+
+<p class="ipucu" style="text-align:center">Veri kaynağı: <a href="https://www.uniprot.org">UniProt</a> (CC BY 4.0)</p>
+
+<script>
+  document.getElementById('ornek').addEventListener('click', e => {
+    e.preventDefault();
+    document.getElementById('kimlik').value = 'P68871';
+  });
+  const arama = document.getElementById('arama');
+  arama.addEventListener('change', () => {
+    document.getElementById('sorgu-alani').style.display = arama.value === 'sorgu' ? '' : 'none';
+  });
+</script>
+{% endblock %}
